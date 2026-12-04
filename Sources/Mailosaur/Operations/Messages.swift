@@ -202,7 +202,7 @@ public class Messages {
         if let dir = dir { queryItems.append(URLQueryItem(name: "dir", value: dir)) }
         
         var pollCount: Int = 0
-        let startTime = Date.now
+        let startTime = client.now()
         
         while true {
             let result: Result<MessageListResultWithHeaders, Error> = await client.performRequest(path: "api/messages/search", method: .post, query: queryItems, params: criteria)
@@ -215,7 +215,7 @@ public class Messages {
                 let delay = MailosaurClient.pollDelay(header: res.delayHeader, pollCount: pollCount)
                 pollCount += 1
 
-                if MailosaurClient.elapsedMilliseconds(since: startTime) + Double(delay) > Double(timeout) {
+                if client.elapsedMilliseconds(since: startTime) + Double(delay) > Double(timeout) {
                     if errorOnTimeout == false {
                         return .success(res.messageListResult)
                     }
@@ -223,7 +223,7 @@ public class Messages {
                     return .failure(MailosaurError.generic("No matching messages found in time. By default, only messages received in the last hour are checked (use receivedAfter to override this). The search criteria used for this query was [\(criteria)] which timed out after \(timeout)ms"))
                 }
 
-                await MailosaurClient.sleep(milliseconds: delay)
+                await client.sleep(delay)
 
             case .failure(let error):
                 return .failure(error)

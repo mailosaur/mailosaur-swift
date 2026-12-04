@@ -73,7 +73,7 @@ public class Files {
         
         let timeout = 120000 // milliseconds
         var pollCount = 0
-        let startTime = Date.now
+        let startTime = client.now()
         
         while true {
             let result = await client.performRequest(path: "api/files/screenshots/\(id)", requestType: .data)
@@ -100,11 +100,11 @@ public class Files {
                 let delay = MailosaurClient.pollDelay(header: httpResponse.value(forHTTPHeaderField: "x-ms-delay"), pollCount: pollCount)
                 pollCount += 1
 
-                if MailosaurClient.elapsedMilliseconds(since: startTime) + Double(delay) > Double(timeout) {
+                if client.elapsedMilliseconds(since: startTime) + Double(delay) > Double(timeout) {
                     return .failure(MailosaurError.generic("An email preview was not generated in time. The email client may not be available, or the preview ID [\(id)] may be incorrect."))
                 }
 
-                await MailosaurClient.sleep(milliseconds: delay)
+                await client.sleep(delay)
                 
             case .failure(let error):
                 return .failure(error)

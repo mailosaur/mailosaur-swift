@@ -26,13 +26,17 @@ public class MailosaurClient {
         return formatter
     } ()
     
-    private static var urlSession: URLSession = {
+    private static var defaultUrlSession: URLSession = {
         var configuration = URLSessionConfiguration.default
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         return URLSession(configuration: configuration)
     } ()
 
-    static let minimumPollDelay = 1000
+    var urlSession: URLSession = MailosaurClient.defaultUrlSession
+    var now: () -> Date = { Date.now }
+    var sleep: (_ milliseconds: Int) async -> Void = { milliseconds in
+        try? await Task.sleep(nanoseconds: UInt64(milliseconds) * NSEC_PER_MSEC)
+    }
 
     static var dateFormatter = ISO8601DateFormatter()
     
@@ -150,7 +154,7 @@ public class MailosaurClient {
                 request.httpBody = try? self.apiOptionEncoder.encode(params)
             }
             
-            let (data, response) = try await Self.urlSession.data(for: request)
+            let (data, response) = try await self.urlSession.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else { return .failure(MailosaurError.invalidResponse) }
             
             switch httpResponse.statusCode {
@@ -214,19 +218,16 @@ public class MailosaurClient {
     }
 
     /// The wait, in milliseconds, before the poll after `pollCount` polls: the matching entry
-    /// of the comma-separated `x-ms-delay` header, or its last entry once the list runs out,
-    /// but never less than ``minimumPollDelay``, which is also the wait when there is no header.
+    /// of the comma-separated `x-ms-delay` header, or its last entry once the list runs out.
+    /// A missing header, or an entry that isn't a whole number, means 1000.
     static func pollDelay(header: String?, pollCount: Int) -> Int {
-        let delays = (header ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-        let delay = pollCount < delays.count ? delays[pollCount] : delays.last ?? minimumPollDelay
-        return max(delay, minimumPollDelay)
+        let entries = (header ?? "").components(separatedBy: ",")
+        let entry = entries[min(pollCount, entries.count - 1)].trimmingCharacters(in: .whitespaces)
+        guard let delay = Int(entry), delay >= 0 else { return 1000 }
+        return delay
     }
 
-    static func elapsedMilliseconds(since start: Date) -> Double {
-        Date.now.timeIntervalSince(start) * 1000
-    }
-
-    static func sleep(milliseconds: Int) async {
-        try? await Task.sleep(nanoseconds: UInt64(milliseconds) * NSEC_PER_MSEC)
+    func elapsedMilliseconds(since start: Date) -> Double {
+        now().timeIntervalSince(start) * 1000
     }
 }
