@@ -34,7 +34,7 @@ public class MailosaurClient {
 
     var urlSession: URLSession = MailosaurClient.defaultUrlSession
 
-    static let defaultPollDelay = 1000
+    static let minimumPollDelay = 1000
 
     static var dateFormatter = ISO8601DateFormatter()
     
@@ -216,12 +216,12 @@ public class MailosaurClient {
     }
 
     /// The wait, in milliseconds, before the poll after `pollCount` polls: the matching entry
-    /// of the comma-separated `x-ms-delay` header, its last entry once the list runs out, or
-    /// ``defaultPollDelay`` when there is no header.
+    /// of the comma-separated `x-ms-delay` header, or its last entry once the list runs out,
+    /// but never less than ``minimumPollDelay``, which is also the wait when there is no header.
     static func pollDelay(header: String?, pollCount: Int) -> Int {
         let delays = (header ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-        guard let last = delays.last else { return defaultPollDelay }
-        return max(pollCount < delays.count ? delays[pollCount] : last, 0)
+        let delay = pollCount < delays.count ? delays[pollCount] : delays.last ?? minimumPollDelay
+        return max(delay, minimumPollDelay)
     }
 
     static func elapsedMilliseconds(since start: Date) -> Double {
