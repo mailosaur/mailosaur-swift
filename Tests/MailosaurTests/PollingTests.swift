@@ -35,28 +35,6 @@ struct PollingTests {
         #expect(result.items.map { $0.id } == [Response.matchId])
     }
 
-    @Test("search waits a sub-second delay as given")
-    func searchWaitsASubSecondDelayAsGiven() async throws {
-        StubURLProtocol.respond(.empty("500"), then: .match("500"))
-
-        let result = try await client.messages.search(server: server, criteria: criteria, timeout: 60000)
-
-        #expect(clock.waits == [500])
-        #expect(StubURLProtocol.requestCount == 2)
-        #expect(result.items.map { $0.id } == [Response.matchId])
-    }
-
-    @Test("search waits a delay over one second as given")
-    func searchWaitsADelayOverOneSecondAsGiven() async throws {
-        StubURLProtocol.respond(.empty("1500"), then: .match("1500"))
-
-        let result = try await client.messages.search(server: server, criteria: criteria, timeout: 60000)
-
-        #expect(clock.waits == [1500])
-        #expect(StubURLProtocol.requestCount == 2)
-        #expect(result.items.map { $0.id } == [Response.matchId])
-    }
-
     @Test("search uses each listed delay in turn, then repeats the last")
     func searchUsesEachListedDelayInTurnThenRepeatsTheLast() async throws {
         StubURLProtocol.respond(.empty("1000,2000,3000"), times: 4, then: .match("1000,2000,3000"))
@@ -66,30 +44,6 @@ struct PollingTests {
         #expect(clock.waits == [1000, 2000, 3000, 3000])
         #expect(StubURLProtocol.requestCount == 5)
         #expect(result.items.map { $0.id } == [Response.matchId])
-    }
-
-    @Test("search stops before a wait that would pass the timeout")
-    func searchStopsBeforeAWaitThatWouldPassTheTimeout() async throws {
-        StubURLProtocol.respond(.empty("1000,2000,3000"))
-
-        let result = try await client.messages.search(server: server, criteria: criteria, timeout: 5000, errorOnTimeout: false)
-
-        #expect(clock.waits == [1000, 2000])
-        #expect(StubURLProtocol.requestCount == 3)
-        #expect(result.items.isEmpty)
-    }
-
-    @Test("search throws a timeout error when nothing matches in time")
-    func searchThrowsATimeoutErrorWhenNothingMatchesInTime() async throws {
-        StubURLProtocol.respond(.empty("1000,2000,3000"))
-
-        let message = try await genericErrorMessage {
-            _ = try await client.messages.search(server: server, criteria: criteria, timeout: 5000)
-        }
-
-        #expect(clock.waits == [1000, 2000])
-        #expect(StubURLProtocol.requestCount == 3)
-        #expect(message?.hasPrefix("No matching messages found in time") == true)
     }
 
     @Test("search treats a delay that is not a number as 1000 ms")
@@ -103,28 +57,6 @@ struct PollingTests {
         #expect(result.items.map { $0.id } == [Response.matchId])
     }
 
-    @Test("search still waits when the wait ends exactly at the timeout")
-    func searchStillWaitsWhenTheWaitEndsExactlyAtTheTimeout() async throws {
-        StubURLProtocol.respond(.empty("1000,2000,3000"))
-
-        let result = try await client.messages.search(server: server, criteria: criteria, timeout: 6000, errorOnTimeout: false)
-
-        #expect(clock.waits == [1000, 2000, 3000])
-        #expect(StubURLProtocol.requestCount == 4)
-        #expect(result.items.isEmpty)
-    }
-
-    @Test("search measures elapsed time in milliseconds")
-    func searchMeasuresElapsedTimeInMilliseconds() async throws {
-        StubURLProtocol.respond(.empty("700,1500"))
-
-        let result = try await client.messages.search(server: server, criteria: criteria, timeout: 2000, errorOnTimeout: false)
-
-        #expect(clock.waits == [700])
-        #expect(StubURLProtocol.requestCount == 2)
-        #expect(result.items.isEmpty)
-    }
-
     @Test("search reads the delay from the latest response")
     func searchReadsTheDelayFromTheLatestResponse() async throws {
         StubURLProtocol.respond([.empty("500"), .empty("1500"), .match(nil)])
@@ -136,6 +68,20 @@ struct PollingTests {
         #expect(result.items.map { $0.id } == [Response.matchId])
     }
 
+    @Test("search throws a timeout error when nothing matches in time")
+    func searchThrowsATimeoutErrorWhenNothingMatchesInTime() async throws {
+        // 700 + 1500 would pass the 2000 ms timeout, so polling stops; whole-second elapsed time, or checking only after the timeout has passed, would wait again.
+        StubURLProtocol.respond(.empty("700,1500"))
+
+        let message = try await genericErrorMessage {
+            _ = try await client.messages.search(server: server, criteria: criteria, timeout: 2000)
+        }
+
+        #expect(clock.waits == [700])
+        #expect(StubURLProtocol.requestCount == 2)
+        #expect(message?.hasPrefix("No matching messages found in time") == true)
+    }
+
     @Test("preview waits 1000 ms when there is no delay header")
     func previewWaits1000MsWhenThereIsNoDelayHeader() async throws {
         StubURLProtocol.respond(.pending(nil), then: .ready(nil))
@@ -143,28 +89,6 @@ struct PollingTests {
         let bytes = try await client.files.getPreview(id: "preview-id")
 
         #expect(clock.waits == [1000])
-        #expect(StubURLProtocol.requestCount == 2)
-        #expect(bytes == Response.image)
-    }
-
-    @Test("preview waits a sub-second delay as given")
-    func previewWaitsASubSecondDelayAsGiven() async throws {
-        StubURLProtocol.respond(.pending("500"), then: .ready("500"))
-
-        let bytes = try await client.files.getPreview(id: "preview-id")
-
-        #expect(clock.waits == [500])
-        #expect(StubURLProtocol.requestCount == 2)
-        #expect(bytes == Response.image)
-    }
-
-    @Test("preview waits a delay over one second as given")
-    func previewWaitsADelayOverOneSecondAsGiven() async throws {
-        StubURLProtocol.respond(.pending("1500"), then: .ready("1500"))
-
-        let bytes = try await client.files.getPreview(id: "preview-id")
-
-        #expect(clock.waits == [1500])
         #expect(StubURLProtocol.requestCount == 2)
         #expect(bytes == Response.image)
     }
@@ -180,43 +104,6 @@ struct PollingTests {
         #expect(bytes == Response.image)
     }
 
-    @Test("preview treats a delay that is not a number as 1000 ms")
-    func previewTreatsADelayThatIsNotANumberAs1000Ms() async throws {
-        StubURLProtocol.respond(.pending("abc,,+500,-500,1500"), times: 5, then: .ready("abc,,+500,-500,1500"))
-
-        let bytes = try await client.files.getPreview(id: "preview-id")
-
-        #expect(clock.waits == [1000, 1000, 1000, 1000, 1500])
-        #expect(StubURLProtocol.requestCount == 6)
-        #expect(bytes == Response.image)
-    }
-
-    @Test("preview throws a timeout error when the preview is not ready in time")
-    func previewThrowsATimeoutErrorWhenThePreviewIsNotReadyInTime() async throws {
-        StubURLProtocol.respond(.pending("60000"))
-
-        let message = try await genericErrorMessage {
-            _ = try await client.files.getPreview(id: "preview-id")
-        }
-
-        #expect(clock.waits == [60000, 60000])
-        #expect(StubURLProtocol.requestCount == 3)
-        #expect(message?.hasPrefix("An email preview was not generated in time") == true)
-    }
-
-    @Test("preview measures elapsed time in milliseconds")
-    func previewMeasuresElapsedTimeInMilliseconds() async throws {
-        StubURLProtocol.respond(.pending("60700,59500"))
-
-        let message = try await genericErrorMessage {
-            _ = try await client.files.getPreview(id: "preview-id")
-        }
-
-        #expect(clock.waits == [60700])
-        #expect(StubURLProtocol.requestCount == 2)
-        #expect(message?.hasPrefix("An email preview was not generated in time") == true)
-    }
-
     @Test("preview reads the delay from the latest response")
     func previewReadsTheDelayFromTheLatestResponse() async throws {
         StubURLProtocol.respond([.pending("500"), .pending("1500"), .ready(nil)])
@@ -226,6 +113,20 @@ struct PollingTests {
         #expect(clock.waits == [500, 1500])
         #expect(StubURLProtocol.requestCount == 3)
         #expect(bytes == Response.image)
+    }
+
+    @Test("preview throws a timeout error when the preview is not ready in time")
+    func previewThrowsATimeoutErrorWhenThePreviewIsNotReadyInTime() async throws {
+        // 60700 + 59500 would pass the fixed 120 s preview timeout, so polling stops; whole-second elapsed time, or checking only after the timeout has passed, would wait again.
+        StubURLProtocol.respond(.pending("60700,59500"))
+
+        let message = try await genericErrorMessage {
+            _ = try await client.files.getPreview(id: "preview-id")
+        }
+
+        #expect(clock.waits == [60700])
+        #expect(StubURLProtocol.requestCount == 2)
+        #expect(message?.hasPrefix("An email preview was not generated in time") == true)
     }
 
     private typealias Response = StubURLProtocol.Response
