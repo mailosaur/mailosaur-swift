@@ -107,7 +107,7 @@ public struct MessageListResult: Decodable {
 
 struct MessageListResultWithHeaders: Decodable {
     public let messageListResult: MessageListResult
-    public let delayHeader: String
+    public let delayHeader: String?
 }
 
 public struct MessageSummary: Decodable {

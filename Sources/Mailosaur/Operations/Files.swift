@@ -73,7 +73,7 @@ public class Files {
         
         let timeout = 120000 // milliseconds
         var pollCount = 0
-        let startTime = Date.now
+        let startTime = client.now()
         
         while true {
             let result = await client.performRequest(path: "api/files/screenshots/\(id)", requestType: .data)
@@ -97,19 +97,14 @@ public class Files {
                     return .failure(MailosaurError.serverError("Unexpected status code: \(httpResponse.statusCode)"))
                 }
                 
-                // Parse delay header
-                let delayHeader = httpResponse.value(forHTTPHeaderField: "x-ms-delay") ?? "1000"
-                let delayPattern = delayHeader.split(separator: ",").map { Int($0.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 1000 }
-                let delay = (pollCount >= delayPattern.count ? delayPattern[delayPattern.count - 1] : delayPattern[pollCount]) / 1000
-                
+                let delay = MailosaurClient.pollDelay(header: httpResponse.value(forHTTPHeaderField: "x-ms-delay"), pollCount: pollCount)
                 pollCount += 1
-                
-                // Stop if timeout will be exceeded
-                if (Date.now.timeIntervalSince(startTime) * 1000 + Double(delay * 1000)) > Double(timeout) {
+
+                if client.elapsedMilliseconds(since: startTime) + Double(delay) > Double(timeout) {
                     return .failure(MailosaurError.generic("An email preview was not generated in time. The email client may not be available, or the preview ID [\(id)] may be incorrect."))
                 }
-                
-                try? await Task.sleep(nanoseconds: UInt64(Double(delay) * Double(NSEC_PER_SEC)))
+
+                await client.sleep(UInt64(delay) * NSEC_PER_MSEC)
                 
             case .failure(let error):
                 return .failure(error)

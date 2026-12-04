@@ -202,31 +202,29 @@ public class Messages {
         if let dir = dir { queryItems.append(URLQueryItem(name: "dir", value: dir)) }
         
         var pollCount: Int = 0
-        let startTime = Date.now
+        let startTime = client.now()
         
         while true {
             let result: Result<MessageListResultWithHeaders, Error> = await client.performRequest(path: "api/messages/search", method: .post, query: queryItems, params: criteria)
             switch result {
             case .success(let res):
-                if timeout == nil || timeout == 0 || res.messageListResult.items.count != 0 {
+                guard let timeout = timeout, timeout != 0, res.messageListResult.items.isEmpty else {
                     return .success(res.messageListResult)
                 }
-                
-                let delayPattern = ((res.delayHeader.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ? "1000" : res.delayHeader).split(separator: ",").map { Int($0) ?? 0 }
-                let delay = (pollCount >= delayPattern.count ? delayPattern[delayPattern.count - 1] : delayPattern[pollCount]) / 1000
-                
+
+                let delay = MailosaurClient.pollDelay(header: res.delayHeader, pollCount: pollCount)
                 pollCount += 1
-                
-                if (Date.now.timeIntervalSince(startTime) + Double(delay)) > Double((timeout ?? 0) / 1000) {
+
+                if client.elapsedMilliseconds(since: startTime) + Double(delay) > Double(timeout) {
                     if errorOnTimeout == false {
                         return .success(res.messageListResult)
                     }
-                    
-                    return .failure(MailosaurError.generic("No matching messages found in time. By default, only messages received in the last hour are checked (use receivedAfter to override this). The search criteria used for this query was [\(criteria)] which timed out after \((timeout ?? 0) * 10)ms"))
+
+                    return .failure(MailosaurError.generic("No matching messages found in time. By default, only messages received in the last hour are checked (use receivedAfter to override this). The search criteria used for this query was [\(criteria)] which timed out after \(timeout)ms"))
                 }
-                
-                try? await Task.sleep(nanoseconds: UInt64(Double(delay) * Double(NSEC_PER_MSEC)))
-                
+
+                await client.sleep(UInt64(delay) * NSEC_PER_MSEC)
+
             case .failure(let error):
                 return .failure(error)
             }
