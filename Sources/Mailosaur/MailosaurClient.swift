@@ -26,12 +26,16 @@ public class MailosaurClient {
         return formatter
     } ()
     
-    private static var urlSession: URLSession = {
+    private static var defaultUrlSession: URLSession = {
         var configuration = URLSessionConfiguration.default
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         return URLSession(configuration: configuration)
     } ()
-    
+
+    var urlSession: URLSession = MailosaurClient.defaultUrlSession
+
+    static let defaultPollDelay = 1000
+
     static var dateFormatter = ISO8601DateFormatter()
     
     private let apiResponseDecoder: JSONDecoder = {
@@ -148,7 +152,7 @@ public class MailosaurClient {
                 request.httpBody = try? self.apiOptionEncoder.encode(params)
             }
             
-            let (data, response) = try await Self.urlSession.data(for: request)
+            let (data, response) = try await self.urlSession.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else { return .failure(MailosaurError.invalidResponse) }
             
             switch httpResponse.statusCode {
@@ -193,7 +197,7 @@ public class MailosaurClient {
                 }
                 if let data = res.0, let response = res.1  {
                     if T.self == MessageListResultWithHeaders.self{
-                        let delay = response.value(forHTTPHeaderField: "x-ms-delay") ?? "0"
+                        let delay = response.value(forHTTPHeaderField: "x-ms-delay")
                         let jsonResult = MessageListResultWithHeaders(messageListResult: try self.apiResponseDecoder.decode(MessageListResult.self, from: data), delayHeader: delay) as! T
                         return .success(jsonResult)
                     }
@@ -209,5 +213,22 @@ public class MailosaurClient {
             debugPrint(error)
             return .failure(error)
         }
+    }
+
+    /// The wait, in milliseconds, before the poll after `pollCount` polls: the matching entry
+    /// of the comma-separated `x-ms-delay` header, its last entry once the list runs out, or
+    /// ``defaultPollDelay`` when there is no header.
+    static func pollDelay(header: String?, pollCount: Int) -> Int {
+        let delays = (header ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        guard let last = delays.last else { return defaultPollDelay }
+        return max(pollCount < delays.count ? delays[pollCount] : last, 0)
+    }
+
+    static func elapsedMilliseconds(since start: Date) -> Double {
+        Date.now.timeIntervalSince(start) * 1000
+    }
+
+    static func sleep(milliseconds: Int) async {
+        try? await Task.sleep(nanoseconds: UInt64(milliseconds) * NSEC_PER_MSEC)
     }
 }
