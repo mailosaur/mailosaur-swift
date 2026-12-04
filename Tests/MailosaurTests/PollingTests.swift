@@ -324,6 +324,7 @@ private final class StubURLProtocol: URLProtocol {
 
         guard requestNumber <= Self.requestLimit else {
             let message = "StubURLProtocol received more than \(Self.requestLimit) requests, so polling never stopped."
+            Issue.record(Comment(rawValue: message))
             client?.urlProtocol(self, didFailWithError: NSError(domain: "StubURLProtocol", code: 1, userInfo: [NSLocalizedDescriptionKey: message]))
             return
         }
