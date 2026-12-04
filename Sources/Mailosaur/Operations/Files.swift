@@ -104,7 +104,7 @@ public class Files {
                     return .failure(MailosaurError.generic("An email preview was not generated in time. The email client may not be available, or the preview ID [\(id)] may be incorrect."))
                 }
 
-                await client.sleep(delay)
+                await client.sleep(UInt64(delay) * NSEC_PER_MSEC)
                 
             case .failure(let error):
                 return .failure(error)
