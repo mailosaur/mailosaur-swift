@@ -26,13 +26,11 @@ public class MailosaurClient {
         return formatter
     } ()
     
-    private static var defaultUrlSession: URLSession = {
+    private static var urlSession: URLSession = {
         var configuration = URLSessionConfiguration.default
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         return URLSession(configuration: configuration)
     } ()
-
-    var urlSession: URLSession = MailosaurClient.defaultUrlSession
 
     static let minimumPollDelay = 1000
 
@@ -152,7 +150,7 @@ public class MailosaurClient {
                 request.httpBody = try? self.apiOptionEncoder.encode(params)
             }
             
-            let (data, response) = try await self.urlSession.data(for: request)
+            let (data, response) = try await Self.urlSession.data(for: request)
             guard let httpResponse = response as? HTTPURLResponse else { return .failure(MailosaurError.invalidResponse) }
             
             switch httpResponse.statusCode {
