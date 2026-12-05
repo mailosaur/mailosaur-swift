@@ -56,10 +56,10 @@ let package = Package(
 )
 ```
 
-You can also install Mailosaur via CocoaPods by adding the following line to your `Podfile`:
+You can also install Mailosaur via CocoaPods. New versions are not published to the CocoaPods trunk, so add the following line to your `Podfile`, pointing at the latest release tag:
 
 ```rb
-pod 'Mailosaur', '~> 1.1'
+pod 'Mailosaur', :git => 'https://github.com/mailosaur/mailosaur-swift.git', :tag => '2.2.0'
 ```
 
 ### Set your API key
