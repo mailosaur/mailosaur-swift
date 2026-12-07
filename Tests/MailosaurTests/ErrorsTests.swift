@@ -32,7 +32,7 @@ struct ErrorsTests {
     @Test("Not found error for invalid server ID")
     func notFound() async throws {
         do {
-            _ = try await Self.client.servers.get(id: "not_found")
+            _ = try await Self.client.servers.get(id: "notfound")
             Issue.record("Test should have thrown an error, but it didn't")
         } catch (let error) {
             if case let MailosaurError.serverError(message) = error {
