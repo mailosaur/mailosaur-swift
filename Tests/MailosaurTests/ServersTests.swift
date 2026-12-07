@@ -23,7 +23,7 @@ struct ServersTests {
     @Test("Get non-existent server returns not found error")
     func getNotfound() async throws {
         do {
-            _ = try await Self.client.servers.get(id: "efe907e9-74ed-4113-a3e0-a3d41d914765")
+            _ = try await Self.client.servers.get(id: "notfound")
             Issue.record("Test should have thrown an error, but it didn't")
         } catch (let error) {
             if case let MailosaurError.serverError(message) = error {
